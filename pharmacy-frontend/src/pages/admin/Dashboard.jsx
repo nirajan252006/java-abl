@@ -2,7 +2,7 @@ import Sidebar from "../../components/Sidebar";
 import Navbar from "../../components/Navbar";
 import StatCard from "../../components/StatCard";
 import { useEffect, useState } from "react";
-import { getDashboardStats } from "../../services/adminService";
+import { getDashboardStats } from "../../services/adminService"; // Connects to AdminDashboardController.java
 
 import {
   LineChart,
@@ -18,7 +18,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-/* STATIC CHART DATA (can be backend later) */
+// Static data for charts (you can replace these with backend data later)
 const salesData = [
   { month: "Jan", sales: 4500, purchases: 2200 },
   { month: "Feb", sales: 3000, purchases: 1500 },
@@ -48,28 +48,50 @@ const stockData = [
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
 
-export default function AdminDashboard() {
+export default function Dashboard() {
   const user = JSON.parse(localStorage.getItem("user"));
-  const [stats, setStats] = useState(null);
+  
+  // State for backend data
+  const [stats, setStats] = useState({
+    totalMedicines: 0,
+    lowStock: 0,
+    salesToday: 0,
+    expiringSoon: 0
+  });
 
+  // Fetch data from backend on mount
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const data = await getDashboardStats();
+        setStats(data);
+      } catch (error) {
+        console.error("Failed to fetch dashboard stats", error);
+      }
+    };
+    fetchStats();
+  }, []);
+
+  useEffect(() => {
   const fetchStats = async () => {
     try {
       const data = await getDashboardStats();
       setStats(data);
-    } catch (err) {
-      console.error("Dashboard stats error", err);
+    } catch (error) {
+      console.error("Fetch error:", error);
     }
   };
 
-  useEffect(() => {
-    fetchStats();
+  fetchStats(); // Initial fetch
 
-    // 🔄 REAL-TIME REFRESH (every 5 sec)
-    const interval = setInterval(fetchStats, 5000);
-    return () => clearInterval(interval);
-  }, []);
+  // Monitor for changes to refresh stats automatically
+  const eventSource = new EventSource("http://localhost:9080/api/notifications/stream");
+  eventSource.onmessage = () => {
+    fetchStats(); // Re-fetch dashboard numbers whenever a system event occurs
+  };
 
-  if (!stats) return <p style={{ padding: 20 }}>Loading dashboard...</p>;
+  return () => eventSource.close();
+}, []);
 
   return (
     <div style={{ display: "flex" }}>
@@ -82,31 +104,31 @@ export default function AdminDashboard() {
           <h2>Dashboard</h2>
           <p>Overview of your pharmacy operations</p>
 
-          {/* ✅ REAL BACKEND STATS */}
+          {/* STAT CARDS - Now connected to backend state */}
           <div style={styles.cardRow}>
-            <StatCard
-              title="Total Medicines"
-              value={stats.totalMedicines}
-              change="+12% from last week"
-              color="green"
+            <StatCard 
+                title="Total Medicines" 
+                value={stats.totalMedicines.toLocaleString()} 
+                change="+12% from last week" 
+                color="green" 
             />
-            <StatCard
-              title="Low Stock Items"
-              value={stats.lowStock}
-              change="+5 from last week"
-              color="green"
+            <StatCard 
+                title="Low Stock Items" 
+                value={stats.lowStock} 
+                change="+5 from last week" 
+                color="red" 
             />
-            <StatCard
-              title="Sales Today"
-              value={`₹${stats.salesToday}`}
-              change="+18% from last week"
-              color="green"
+            <StatCard 
+                title="Sales Today" 
+                value={`₹${stats.salesToday.toLocaleString()}`} 
+                change="+18% from last week" 
+                color="green" 
             />
-            <StatCard
-              title="Expiring Soon"
-              value={stats.expiringSoon}
-              change="-3 from last week"
-              color="red"
+            <StatCard 
+                title="Expiring Soon" 
+                value={stats.expiringSoon} 
+                change="-3 from last week" 
+                color="red" 
             />
           </div>
 
@@ -119,8 +141,8 @@ export default function AdminDashboard() {
                   <XAxis dataKey="month" />
                   <YAxis />
                   <Tooltip />
-                  <Line dataKey="purchases" stroke="#10b981" />
-                  <Line dataKey="sales" stroke="#3b82f6" />
+                  <Line type="monotone" dataKey="purchases" stroke="#10b981" />
+                  <Line type="monotone" dataKey="sales" stroke="#3b82f6" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -157,14 +179,11 @@ export default function AdminDashboard() {
             <div style={styles.chartBox}>
               <h4>Recent Alerts</h4>
               <ul style={styles.alerts}>
-                <li style={{ background: "#fff7ed" }}>
-                  ⚠ Low Stock – Paracetamol 500mg
+                <li style={{ background: "#fff7ed", padding: "10px", borderRadius: "5px", marginBottom: "5px" }}>
+                    ⚠ Low Stock Alert triggered by backend
                 </li>
-                <li style={{ background: "#fef2f2" }}>
-                  ⏰ Expiring Soon – Amoxicillin 250mg
-                </li>
-                <li style={{ background: "#fef2f2" }}>
-                  ❌ Out of Stock – Ibuprofen 400mg
+                <li style={{ background: "#fef2f2", padding: "10px", borderRadius: "5px", marginBottom: "5px" }}>
+                    ⏰ System detected {stats.expiringSoon} items expiring soon
                 </li>
               </ul>
             </div>
@@ -175,13 +194,11 @@ export default function AdminDashboard() {
   );
 }
 
-/* STYLES */
 const styles = {
   cardRow: {
     display: "flex",
     justifyContent: "space-between",
     margin: "20px 0",
-    gap: "20px",
   },
   chartRow: {
     display: "flex",

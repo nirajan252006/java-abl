@@ -2,6 +2,7 @@ package com.pharmacy.medicine.service;
 
 import com.pharmacy.medicine.model.Medicine;
 import com.pharmacy.medicine.repository.MedicineRepository;
+import com.pharmacy.notification.controller.NotificationController;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -10,14 +11,28 @@ import java.util.List;
 public class MedicineService {
 
     private final MedicineRepository repository;
+    private final NotificationController notificationController;
 
-    public MedicineService(MedicineRepository repository) {
+    public MedicineService(
+            MedicineRepository repository,
+            NotificationController notificationController
+    ) {
         this.repository = repository;
+        this.notificationController = notificationController;
     }
 
     // CREATE
     public Medicine addMedicine(Medicine medicine) {
-        return repository.save(medicine);
+        Medicine saved = repository.save(medicine);
+
+        // 🔔 LOW STOCK NOTIFICATION
+        if (saved.getStock() < 10) {
+            notificationController.sendNotification(
+                    "⚠ Low stock: " + saved.getName()
+            );
+        }
+
+        return saved;
     }
 
     // READ ALL
@@ -36,7 +51,16 @@ public class MedicineService {
         existing.setStock(medicine.getStock());
         existing.setExpiryDate(medicine.getExpiryDate());
 
-        return repository.save(existing);
+        Medicine updated = repository.save(existing);
+
+        // 🔔 LOW STOCK NOTIFICATION
+        if (updated.getStock() < 10) {
+            notificationController.sendNotification(
+                    "⚠ Low stock: " + updated.getName()
+            );
+        }
+
+        return updated;
     }
 
     // DELETE

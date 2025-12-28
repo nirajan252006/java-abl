@@ -4,6 +4,7 @@ import com.pharmacy.medicine.repository.MedicineRepository;
 import com.pharmacy.purchase.repository.PurchaseRepository;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate; // Added this import
 import java.util.HashMap;
 import java.util.Map;
 
@@ -28,8 +29,10 @@ public class AdminDashboardController {
 
         stats.put("totalMedicines", medicineRepo.count());
         stats.put("lowStock", medicineRepo.countByStockLessThan(10));
-        stats.put("salesToday", purchaseRepo.getTodaySalesTotal());
-        stats.put("expiringSoon", medicineRepo.countExpiringSoon());
+        
+        // FIXED: Added LocalDate.now() as an argument
+        stats.put("salesToday", purchaseRepo.getTodaySalesTotal(LocalDate.now()));
+        stats.put("expiringSoon", medicineRepo.countExpiringSoon(LocalDate.now()));
 
         return stats;
     }

@@ -69,10 +69,10 @@ export default function Purchases() {
               <tbody>
                 {purchases.map((p) => (
                   <tr key={p.id}>
-                    <td>{p.supplier}</td>
-                    <td>{p.invoice}</td>
+                    <td>{p.supplierName}</td>
+                    <td>{p.invoiceno}</td>
                     <td>{p.date}</td>
-                    <td>{formatINR(p.amount)}</td>
+                    <td>{formatINR(p.mount)}</td>
                     <td>
                       <span style={statusBadge(p.status)}>
                         {p.status}
